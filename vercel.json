@@ -2,6 +2,26 @@
   "redirects": [
     { "source": "/work/smart-leads", "destination": "/work", "permanent": true }
   ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=86400" }
+      ]
+    },
+    {
+      "source": "/assets/fonts/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/assets/david-okafor-cv-public.pdf",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/contents", "destination": "/index.html" },
     { "source": "/about", "destination": "/index.html" },

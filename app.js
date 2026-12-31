@@ -1,4 +1,4 @@
-import {projects,graphics,workPage,casePage,graphicPage,experiencePage,toolboxPage,offClockPage,contactPage,assetSize} from './content.js?v=20261231exp';
+import {projects,graphics,workPage,casePage,graphicPage,experiencePage,toolboxPage,offClockPage,contactPage,assetSize} from './content.js?v=20261231img';
 import {icon} from './icons.js?v=20261105perf';
 const A = '/assets/';
 const chapters = [
@@ -15,7 +15,6 @@ const chapters = [
 
 const app = document.getElementById('app');
 if('scrollRestoration' in history)history.scrollRestoration='manual';
-const undersideTexture=new Image();undersideTexture.src=`${A}paper-fibres.png`;
 let currentPath = normalize(location.pathname);
 let turning = false;
 let turnPhase = 'idle';
@@ -109,14 +108,14 @@ function pageNav(c){
 }
 function furniture(c){return `<div class="sheet-folio"><span>BY DAVID</span><span>${c.number}</span></div>`}
 function cover(){
-  return `<div class="cover-layout"><div class="cover-intro"><div class="cover-copy"><p class="eyebrow">A little introduction, before we get into everything</p><h1 tabindex="-1">Hello,<br>I'm <em>David.</em></h1><p class="lead">I make websites, mobile experiences and graphics with a little personality. Come in, have a look around.</p></div><div class="cover-actions">${routeLink('/contents','Open the edition '+icon('arrow'),'open','button button-ink')}${routeLink('/work','Explore my work '+icon('external'),'direct','under-link')}</div></div><div class="cover-photo-group"><img class="cover-person" src="${A}cover-cutout.webp" width="1086" height="1448" fetchpriority="high" decoding="async" alt="David in a blue sweatshirt giving a thumbs-up"><svg class="cover-doodle cover-doodle-desktop" viewBox="0 0 380 110" aria-hidden="true"><path d="M3 10C86 0 181 16 320 52M297 38l27 15-26 13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="cover-doodle cover-doodle-mobile" viewBox="0 0 110 60" preserveAspectRatio="none" aria-hidden="true"><path d="M3 3C40 4 55 46 96 50M84 39l13 11-14 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="cover-caption">David Okafor<span>That’s me.</span></div></div><div class="cover-bottom"><span>WEB / MOBILE / GRAPHIC DESIGN</span><span>OPEN AT ANY CHAPTER</span></div>${routeLink('/contents','<span>Open the edition</span><i></i>','open','corner-turn corner-open')}</div>`;
+  return `<div class="cover-layout"><div class="cover-intro"><div class="cover-copy"><p class="eyebrow">A little introduction, before we get into everything</p><h1 tabindex="-1">Hello,<br>I'm <em>David.</em></h1><p class="lead">I make websites, mobile experiences and graphics with a little personality. Come in, have a look around.</p></div><div class="cover-actions">${routeLink('/contents','Open the edition '+icon('arrow'),'open','button button-ink')}${routeLink('/work','Explore my work '+icon('external'),'direct','under-link')}</div></div><div class="cover-photo-group"><img class="cover-person" src="${A}cover-cutout.webp" width="900" height="1200" fetchpriority="high" alt="David in a blue sweatshirt giving a thumbs-up"><svg class="cover-doodle cover-doodle-desktop" viewBox="0 0 380 110" aria-hidden="true"><path d="M3 10C86 0 181 16 320 52M297 38l27 15-26 13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="cover-doodle cover-doodle-mobile" viewBox="0 0 110 60" preserveAspectRatio="none" aria-hidden="true"><path d="M3 3C40 4 55 46 96 50M84 39l13 11-14 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="cover-caption">David Okafor<span>That’s me.</span></div></div><div class="cover-bottom"><span>WEB / MOBILE / GRAPHIC DESIGN</span><span>OPEN AT ANY CHAPTER</span></div>${routeLink('/contents','<span>Open the edition</span><i></i>','open','corner-turn corner-open')}</div>`;
 }
 function contents(){
   const rows=chapters.slice(2).map(c=>`<li><span>${c.number}</span>${routeLink(c.path,`<strong>${c.name}</strong><small>${c.deck}</small>`,'direct')}<span class="contents-arrow">${icon('external')}</span></li>`).join('');
-  return `<div class="chapter-body contents-body"><div class="chapter-kicker"><span>01 / THE INDEX</span><span>YOU CAN START ANYWHERE</span></div><h1 tabindex="-1">Make yourself<br><em>at home.</em></h1><p class="contents-deck">This edition is a little of what I make and a little of who I am. Pick a chapter, or keep turning.</p><ol class="contents-list">${rows}</ol><div class="contents-side"><img src="${A}outdoor-portrait.jpg" ${assetSize('outdoor-portrait.jpg')} alt="David outdoors in a cap and blue patterned shirt" loading="lazy" decoding="async"><span>A note from the margins: there is no required reading order.</span></div><div class="contents-extra"><a href="/assets/david-okafor-cv-public.pdf" download>Download my CV ${icon('download')}</a><a href="mailto:okaforo253@gmail.com">Email me ${icon('external')}</a></div></div>`;
+  return `<div class="chapter-body contents-body"><div class="chapter-kicker"><span>01 / THE INDEX</span><span>YOU CAN START ANYWHERE</span></div><h1 tabindex="-1">Make yourself<br><em>at home.</em></h1><p class="contents-deck">This edition is a little of what I make and a little of who I am. Pick a chapter, or keep turning.</p><ol class="contents-list">${rows}</ol><div class="contents-side"><img src="${A}outdoor-portrait.webp" ${assetSize('outdoor-portrait.webp')} alt="David outdoors in a cap and blue patterned shirt"><span>A note from the margins: there is no required reading order.</span></div><div class="contents-extra"><a href="/assets/david-okafor-cv-public.pdf" download>Download my CV ${icon('download')}</a><a href="mailto:okaforo253@gmail.com">Email me ${icon('external')}</a></div></div>`;
 }
 function about(){
-  return `<div class="chapter-body about-body"><div class="chapter-kicker"><span>02 / ABOUT</span><span>HELLO AGAIN / I'M GLAD YOU'RE HERE</span></div><div class="about-grid"><div class="about-portrait"><img src="${A}about-cutout.webp" width="940" height="1673" alt="David standing in a dark outfit" decoding="async"></div><div class="about-writing"><h1 tabindex="-1">A work<br>in <em>progress.</em></h1><div class="about-copy"><p>I'm Onyekachukwu David Okafor, a Computer Science student at the University of Port Harcourt, originally from Delta State, Nigeria.</p><p>I find myself somewhere between frontend development, mobile applications, full-stack engineering and design. I enjoy exploring how things work, bringing ideas to life and figuring out how different pieces of technology fit together.</p><p>I'm currently a Mobile App Developer Intern at Bincom ICT Solutions, working across live web and mobile applications, backend and data systems, authentication, and deployments. Alongside maintaining existing codebases and fixing production issues, I collaborate with other developers and help guide mobile development trainees through practical sessions. It has given me a better sense of what it means to build and keep software running for real people, beyond just writing code.</p><p>I'm still figuring things out, learning new things and finding my way through technology. I don't have everything figured out, and I think that's part of the fun.</p><p>This is a little record of what I've made, what I'm learning and where I'm headed.</p></div><div class="about-facts"><span>Mobile, web & visual design<br>B.Sc. Computer Science in progress, 2023–2027</span></div></div></div><aside class="about-sticker"><img src="${A}outdoor-portrait.jpg" ${assetSize('outdoor-portrait.jpg')} alt="David outdoors in a cap and blue patterned shirt" loading="lazy" decoding="async"></aside></div>`;
+  return `<div class="chapter-body about-body"><div class="chapter-kicker"><span>02 / ABOUT</span><span>HELLO AGAIN / I'M GLAD YOU'RE HERE</span></div><div class="about-grid"><div class="about-portrait"><img src="${A}about-cutout.webp" width="674" height="1200" fetchpriority="high" alt="David standing in a dark outfit"></div><div class="about-writing"><h1 tabindex="-1">A work<br>in <em>progress.</em></h1><div class="about-copy"><p>I'm Onyekachukwu David Okafor, a Computer Science student at the University of Port Harcourt, originally from Delta State, Nigeria.</p><p>I find myself somewhere between frontend development, mobile applications, full-stack engineering and design. I enjoy exploring how things work, bringing ideas to life and figuring out how different pieces of technology fit together.</p><p>I'm currently a Mobile App Developer Intern at Bincom ICT Solutions, working across live web and mobile applications, backend and data systems, authentication, and deployments. Alongside maintaining existing codebases and fixing production issues, I collaborate with other developers and help guide mobile development trainees through practical sessions. It has given me a better sense of what it means to build and keep software running for real people, beyond just writing code.</p><p>I'm still figuring things out, learning new things and finding my way through technology. I don't have everything figured out, and I think that's part of the fun.</p><p>This is a little record of what I've made, what I'm learning and where I'm headed.</p></div><div class="about-facts"><span>Mobile, web & visual design<br>B.Sc. Computer Science in progress, 2023–2027</span></div></div></div><aside class="about-sticker"><img src="${A}outdoor-portrait.webp" ${assetSize('outdoor-portrait.webp')} alt="David outdoors in a cap and blue patterned shirt"></aside></div>`;
 }
 function buildPage(path){
   const project=projectFor(path);
@@ -132,16 +131,28 @@ function buildPage(path){
   section.innerHTML=`${utility(c)}<main class="sheet ${path==='/'?'sheet-cover':`sheet-${c.number}`}" id="main">${content}${path==='/'?'':furniture(c)}${isChapter?pageNav(c):''}${next&&path!=='/'?routeLink(next.path,`<span>${cornerLabel}: ${next.name}</span><i></i>`,'forward','corner-turn corner-next'):''}</main>`;
   return section;
 }
+const ICON_PREFETCH = ['html5','css','javascript','typescript','react','nextdotjs','vite','nodedotjs','express','mongodb','tailwindcss','supabase','git','github','docker','apachecordova','email','whatsapp','linkedin'].map(name=>`${A}icon-${name}.svg`);
+const POSTER_PREFETCH = graphics.map(g=>`${A}${g.file}`);
+const PROJECT_PREFETCH = projects.filter(p=>p.image).map(p=>`${A}${p.image}`);
 const CHAPTER_PREFETCH = {
-  '/': ['/assets/outdoor-portrait.jpg'],
-  '/contents': ['/assets/about-cutout.webp'],
-  '/about': ['/assets/auto-job-serve-landing.webp'],
-  '/work': [],
-  '/graphic-design': [],
-  '/experience': [],
-  '/toolbox': [],
-  '/off-the-clock': []
+  '/': [`${A}outdoor-portrait.webp`, `${A}about-cutout.webp`, ...ICON_PREFETCH],
+  '/contents': [`${A}about-cutout.webp`, `${A}auto-job-serve-landing.webp`, `${A}boi-dashboard.jpg`, ...ICON_PREFETCH],
+  '/about': [`${A}auto-job-serve-landing.webp`, `${A}boi-dashboard.jpg`, `${A}south-side-home.jpg`, ...ICON_PREFETCH],
+  '/work': [...PROJECT_PREFETCH, ...POSTER_PREFETCH],
+  '/graphic-design': [...POSTER_PREFETCH, `${A}avatar-afterhours.webp`, `${A}manchester-city-crest.webp`],
+  '/experience': [...ICON_PREFETCH, `${A}avatar-afterhours.webp`],
+  '/toolbox': [...ICON_PREFETCH, `${A}avatar-afterhours.webp`, `${A}manchester-city-crest.webp`, `${A}sticker-luffy.webp`, `${A}sticker-naruto.webp`, `${A}sticker-manga.webp`],
+  '/off-the-clock': [`${A}avatar-afterhours.webp`, `${A}manchester-city-crest.webp`, `${A}sticker-luffy.webp`, `${A}sticker-naruto.webp`, `${A}sticker-manga.webp`, `${A}icon-email.svg`, `${A}icon-whatsapp.svg`, `${A}icon-github.svg`, `${A}icon-linkedin.svg`],
+  '/contact': [`${A}icon-email.svg`, `${A}icon-whatsapp.svg`, `${A}icon-github.svg`, `${A}icon-linkedin.svg`]
 };
+async function prepareDestination(page){
+  const eager=[...page.querySelectorAll('img:not([loading="lazy"])')];
+  if(!eager.length)return;
+  await Promise.race([
+    Promise.allSettled(eager.map(image=>image.complete?image.decode?.().catch(()=>{}):(image.decode?image.decode().catch(()=>{}):new Promise(resolve=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',resolve,{once:true})})))),
+    new Promise(resolve=>setTimeout(resolve,180))
+  ]);
+}
 const PRELOADED_ASSETS = new Set();
 function prefetchAssets(urls){
   for(const url of urls){
@@ -502,6 +513,7 @@ async function navigate(path,mode='direct',push=true,restore=null){
   const isTurn=['open','forward','back','close'].includes(mode);
   clearTimeout(snapshotTimer);turning=true;turnPhase='preparing';suppressScrollPersistence=true;document.body.classList.add('is-turning');app.inert=true;
   try{
+    await prepareDestination(next);
     try{
       if(isTurn&&old?.isConnected)await animateDomTurn(old,next,mode,destinationPosition,outgoingPosition);
       else{app.replaceChildren(next);restoreScrollPosition(destinationPosition,next)}
@@ -597,7 +609,7 @@ function openViewer(index,origin){
   else if(origin)returnFocus=origin;
   viewerMode='art';viewerIndex=index;
   const g=graphics[index];
-  dialog.innerHTML=`<div class="viewer-bar"><span>${String(index+1).padStart(2,'0')} / ${String(graphics.length).padStart(2,'0')} — ${g.title}</span><button type="button" data-viewer-close aria-label="Close artwork viewer">Close ${icon('close')}</button></div><div class="viewer-art"><img src="${A}${g.file}" ${assetSize(g.file)} alt="${g.alt}" decoding="async"></div><div class="viewer-actions"><button type="button" data-viewer-prev>${icon('previous')} Previous</button><button type="button" data-viewer-all>View all</button><button type="button" data-viewer-next>Next ${icon('next')}</button></div>`;
+  dialog.innerHTML=`<div class="viewer-bar"><span>${String(index+1).padStart(2,'0')} / ${String(graphics.length).padStart(2,'0')} — ${g.title}</span><button type="button" data-viewer-close aria-label="Close artwork viewer">Close ${icon('close')}</button></div><div class="viewer-art"><img src="${A}${g.file}" ${assetSize(g.file)} alt="${g.alt}"></div><div class="viewer-actions"><button type="button" data-viewer-prev>${icon('previous')} Previous</button><button type="button" data-viewer-all>View all</button><button type="button" data-viewer-next>Next ${icon('next')}</button></div>`;
   if(!dialog.open)dialog.showModal();dialog.oncancel=e=>{e.preventDefault();closeViewer()};dialog.querySelector('[data-viewer-close]').focus();
 }
 function openProjectViewer(src,alt,origin){
@@ -605,7 +617,7 @@ function openProjectViewer(src,alt,origin){
   if(!dialog){dialog=document.createElement('dialog');dialog.id='art-viewer';dialog.className='art-viewer';document.body.append(dialog)}
   if(!dialog.open){viewerScrollSnapshot=captureScrollPosition(app);returnFocus=origin||document.activeElement}
   viewerMode='project';viewerIndex=-1;
-  dialog.innerHTML=`<div class="viewer-bar"><span>${alt}</span><button type="button" data-viewer-close aria-label="Close enlarged project image">Close ${icon('close')}</button></div><div class="viewer-art"><img src="${src}" ${assetSize(src)} alt="${alt}" decoding="async"></div>`;
+  dialog.innerHTML=`<div class="viewer-bar"><span>${alt}</span><button type="button" data-viewer-close aria-label="Close enlarged project image">Close ${icon('close')}</button></div><div class="viewer-art"><img src="${src}" ${assetSize(src)} alt="${alt}"></div>`;
   if(!dialog.open)dialog.showModal();dialog.oncancel=e=>{e.preventDefault();closeViewer()};dialog.querySelector('[data-viewer-close]').focus();
 }
 function closeViewer(restore=true){const dialog=document.querySelector('#art-viewer');if(dialog?.open)dialog.close();if(restore){restoreScrollPosition(viewerScrollSnapshot,app);if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true})}viewerIndex=-1;viewerScrollSnapshot=null;returnFocus=null;viewerMode='art';}
