@@ -28,14 +28,8 @@ let mapFocusSlug=null;
 let revealObserver=null;
 let suppressScrollPersistence=false;
 let scrollPersistTimer=0;
-const viewportSnapshots=new Map();
-let snapshotTimer=0;
 let idlePrefetchHandle=0;
 let idlePrefetchUsesTimeout=false;
-let snapshotIdleHandle=0;
-let snapshotIdleUsesTimeout=false;
-let lastInputAt=performance.now();
-let snapshotCapture=null;
 let mapDrawFrame=0;
 
 function normalize(path){const normalized=path === '/' ? '/' : path.replace(/\/+$/,'');return normalized==='/work/smart-leads'?'/work':normalized}
@@ -186,207 +180,7 @@ function scheduleIdlePrefetch(path){
 }
 
 function clearTemporaryTurnStyles(page){
-  for(const property of ['position','left','right','top','width','zIndex','transform','transformOrigin','transformStyle','backfaceVisibility','transition','filter','pointerEvents'])page.style[property]='';
-}
-
-const paperUnderside = new Image();
-paperUnderside.src = `${A}paper-fibres.png`;
-function captureEngineReady(){
-  if(typeof window.html2canvas === 'function') return Promise.resolve();
-  return new Promise((resolve,reject)=>{
-    const script=document.querySelector('script[src*="html2canvas.min.js"]');
-    if(!script){reject(new Error('Paper capture engine is missing'));return}
-    const timeout=setTimeout(()=>{cleanup();reject(new Error('Paper capture engine did not load'))},5000);
-    const loaded=()=>{cleanup();typeof window.html2canvas==='function'?resolve():reject(new Error('Paper capture engine failed'))};
-    const failed=()=>{cleanup();reject(new Error('Paper capture engine failed to load'))};
-    const cleanup=()=>{clearTimeout(timeout);script.removeEventListener('load',loaded);script.removeEventListener('error',failed)};
-    script.addEventListener('load',loaded,{once:true});script.addEventListener('error',failed,{once:true});
-    if(typeof window.html2canvas==='function')loaded();
-  });
-}
-async function captureViewport(page){
-  await captureEngineReady();
-  // Capture the currently painted font state; waiting on remote font delivery delayed every first turn.
-  const viewportWidth=innerWidth,viewportHeight=innerHeight;
-  const crop=Math.max(0,-page.getBoundingClientRect().top);
-  const images=[...page.querySelectorAll('img')];
-  const readyImageSources=new Set(images.filter(image=>image.complete&&image.naturalWidth>0).map(image=>image.currentSrc||image.src));
-  const pruneSelector='.project-stop,.off-group,.off-notes,.case-section,.case-hero,.case-more';
-  const heavyBlocks=[...page.querySelectorAll(pruneSelector)].map(element=>{const rect=element.getBoundingClientRect(),style=getComputedStyle(element);return{rect:{top:rect.top,bottom:rect.bottom,height:rect.height},marginTop:style.marginTop,marginBottom:style.marginBottom}});
-  const bitmap=await Promise.race([
-    window.html2canvas(page,{backgroundColor:'#38362f',logging:false,useCORS:true,imageTimeout:800,scale:Math.min(devicePixelRatio||1,1.15),scrollX:0,scrollY:0,windowWidth:viewportWidth,windowHeight:viewportHeight,x:0,y:crop,width:viewportWidth,height:viewportHeight,onclone:clone=>{
-      const clonedPage=clone.querySelector('.chapter-page');
-      if(!clonedPage)return;
-      const clonedHeavyBlocks=[...clonedPage.querySelectorAll(pruneSelector)];
-      heavyBlocks.forEach((block,index)=>{if(block.rect.bottom>0&&block.rect.top<viewportHeight)return;const target=clonedHeavyBlocks[index];if(!target)return;target.replaceChildren();target.style.height=`${block.rect.height}px`;target.style.minHeight=`${block.rect.height}px`;target.style.marginTop=block.marginTop;target.style.marginBottom=block.marginBottom;});
-      clonedPage.querySelectorAll('img').forEach(image=>{if(readyImageSources.has(image.currentSrc||image.src))return;image.removeAttribute('src');image.removeAttribute('srcset');image.style.visibility='hidden'});
-    }}),
-    new Promise((_,reject)=>setTimeout(()=>reject(new Error('Paper capture timed out')),3500))
-  ]);
-  if(viewportWidth!==innerWidth||viewportHeight!==innerHeight)throw new Error('Viewport changed during paper preparation');
-  if(!bitmap.width||!bitmap.height)throw new Error('Paper capture was empty');
-  return bitmap;
-}
-function snapshotKey(path,scrollY){return `${path}|${Math.round(scrollY)}|${innerWidth}x${innerHeight}`}
-function snapshotFor(page,path,scrollY){
-  const key=snapshotKey(path,scrollY);
-  if(viewportSnapshots.has(key))return viewportSnapshots.get(key);
-  if(snapshotCapture){
-    const active=snapshotCapture;let waiting;
-    waiting=active.catch(()=>undefined).then(()=>{if(viewportSnapshots.get(key)===waiting)viewportSnapshots.delete(key);return snapshotFor(page,path,scrollY)});
-    viewportSnapshots.set(key,waiting);
-    return waiting;
-  }
-  let promise;
-  promise=captureViewport(page).then(bitmap=>{
-    if(path===currentPath&&Math.abs(window.scrollY-scrollY)>1)throw new Error('Page scrolled during capture');
-    return bitmap;
-  }).catch(error=>{viewportSnapshots.delete(key);throw error}).finally(()=>{if(snapshotCapture===promise)snapshotCapture=null});
-  snapshotCapture=promise;
-  viewportSnapshots.set(key,promise);
-  while(viewportSnapshots.size>4)viewportSnapshots.delete(viewportSnapshots.keys().next().value);
-  return promise;
-}
-function scheduleSnapshot(){
-  clearTimeout(snapshotTimer);
-  if(snapshotIdleHandle){snapshotIdleUsesTimeout?clearTimeout(snapshotIdleHandle):cancelIdleCallback(snapshotIdleHandle);snapshotIdleHandle=0}
-  if(turning)return;
-  snapshotTimer=setTimeout(()=>{
-    snapshotTimer=0;
-    const page=app.firstElementChild,path=currentPath,scrollY=window.scrollY;
-    const run=()=>{
-      snapshotIdleHandle=0;
-      if(turning||page!==app.firstElementChild||path!==currentPath||Math.abs(window.scrollY-scrollY)>1)return;
-      const quietFor=performance.now()-lastInputAt;
-      const inputPending=!!navigator.scheduling?.isInputPending?.({includeContinuous:true});
-      if(snapshotCapture){snapshotTimer=setTimeout(run,180);return}
-      // Prepare the current viewport early enough that the first page turn is
-      // usually backed by a ready sheet. Keep the input-pending guard so the
-      // capture never competes with an active scroll, tap, or key press.
-      if(quietFor<1400||inputPending){
-        snapshotTimer=setTimeout(()=>{
-          snapshotTimer=0;
-          snapshotIdleUsesTimeout=!window.requestIdleCallback;
-          snapshotIdleHandle=window.requestIdleCallback?requestIdleCallback(run,{timeout:600}):setTimeout(run,100);
-        },inputPending?180:Math.max(120,1400-quietFor));
-        return;
-      }
-      snapshotFor(page,path,scrollY).catch(()=>{});
-    };
-    snapshotIdleUsesTimeout=!window.requestIdleCallback;
-    snapshotIdleHandle=window.requestIdleCallback?requestIdleCallback(run,{timeout:600}):setTimeout(run,100);
-  },280);
-}
-function paintFlexibleSheet(canvas,bitmap,progress,W=innerWidth,H=innerHeight){
-  const ctx=canvas.getContext('2d');
-  const scale=canvas.width/W;
-  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,W,H);
-  const p=Math.max(0,Math.min(1,progress));
-  const frontEnd=.78;
-  if(p<=frontEnd){
-    const t=p/frontEnd,edge=Math.max(0,W*(1-t)),bend=24*Math.sin(Math.PI*t);
-    const columns=18,rows=Math.min(60,Math.max(36,Math.ceil(H/16)));
-    ctx.save();ctx.shadowColor='rgba(35,29,19,.5)';ctx.shadowBlur=24;ctx.fillStyle='#b9a77c';ctx.fillRect(Math.max(0,edge-4),0,5,H);ctx.restore();
-    for(let row=0;row<rows;row++){
-      const v=(row+.5)/rows;
-      const sy=row*bitmap.height/rows;
-      const sh=Math.max(0,Math.min(bitmap.height-sy,bitmap.height/rows+1));
-      const dy=row*H/rows;
-      const dh=Math.min(H-dy,H/rows+1);
-      if(sh<=0||dh<=0)continue;
-      for(let col=0;col<columns;col++){
-        const a=col/columns,b=(col+1)/columns;
-        const x1=edge*a-bend*Math.sin(Math.PI*a)*v*v,x2=edge*b-bend*Math.sin(Math.PI*b)*v*v;
-        if(x2<=x1)continue;
-        const sx=a*bitmap.width;
-        const sw=Math.max(0,Math.min(bitmap.width-sx,bitmap.width/columns+1));
-        if(sw<=0)continue;
-        ctx.drawImage(bitmap,sx,sy,sw,sh,x1,dy,x2-x1+1,dh);
-      }
-    }
-    const shadow=ctx.createLinearGradient(Math.max(0,edge-130),0,Math.max(1,edge),0);
-    shadow.addColorStop(0,'rgba(40,31,18,0)');shadow.addColorStop(.78,`rgba(40,31,18,${.15*t})`);shadow.addColorStop(1,`rgba(40,31,18,${.34*t})`);
-    ctx.fillStyle=shadow;ctx.fillRect(Math.max(0,edge-130),0,Math.min(edge,130),H);
-    ctx.strokeStyle='#b19c73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(edge,0);ctx.quadraticCurveTo(edge-bend,H*.52,edge,H);ctx.stroke();
-  }else{
-    const t=(p-frontEnd)/(1-frontEnd),width=.26*W*Math.sin(Math.PI*t);
-    if(width<1)return;
-    ctx.save();ctx.shadowColor='rgba(35,29,19,.5)';ctx.shadowBlur=25;
-    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(width,0);ctx.quadraticCurveTo(width-25*Math.sin(Math.PI*t),H*.5,width,H);ctx.lineTo(0,H);ctx.closePath();ctx.fillStyle='#d7c59b';ctx.fill();ctx.clip();
-    const paper=ctx.createLinearGradient(0,0,width,0);paper.addColorStop(0,'#ae9c73');paper.addColorStop(.3,'#eaddb5');paper.addColorStop(.8,'#d8c79e');paper.addColorStop(1,'#9b8965');ctx.fillStyle=paper;ctx.fillRect(0,0,width,H);
-    if(paperUnderside.complete&&paperUnderside.naturalWidth){ctx.globalAlpha=.35;ctx.drawImage(paperUnderside,0,0,width,H);ctx.globalAlpha=1}
-    ctx.restore();
-  }
-}
-async function preparePaperWorker(canvas,bitmap,backwards,duration,viewportWidth=innerWidth,viewportHeight=innerHeight){
-  if(!canvas.transferControlToOffscreen||!window.Worker||!window.createImageBitmap)return null;
-  const front=await createImageBitmap(bitmap);
-  const texture=paperUnderside.complete&&paperUnderside.naturalWidth?await createImageBitmap(paperUnderside):null;
-  const worker=new Worker('/paper-turn-worker.js?v=20261231turn');
-  const offscreen=canvas.transferControlToOffscreen();
-  let finishTurn;
-  const finished=new Promise(resolve=>{finishTurn=resolve});
-  const ready=new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(new Error('Paper worker did not initialise')),1800);
-    worker.onmessage=event=>{
-      if(event.data.type==='ready'){clearTimeout(timeout);resolve()}
-      if(event.data.type==='complete'){window.__lastPaperTurnFrames=event.data;finishTurn()}
-    };
-    worker.onerror=event=>{clearTimeout(timeout);window.__lastPaperTurnFrames={type:'error',message:event.message||'Paper worker failed'};finishTurn();reject(new Error(event.message||'Paper worker failed'))};
-  });
-  const transfer=[offscreen,front];if(texture)transfer.push(texture);
-  worker.postMessage({type:'init',canvas:offscreen,front,texture,width:viewportWidth,height:viewportHeight,duration,backwards},transfer);
-  try{await ready}catch(error){worker.terminate();throw error}
-  return {worker,finished,start:()=>worker.postMessage({type:'start'})};
-}
-async function animateFlexibleTurn(outgoing,incoming,mode,destinationPosition,outgoingPosition){
-  const backwards=mode==='back'||mode==='close';
-  const viewportWidth=innerWidth,viewportHeight=innerHeight;
-  const destinationY=Math.max(0,Number(destinationPosition?.windowY)||0);
-  incoming.style.position='fixed';incoming.style.left='0';incoming.style.top=`${-destinationY}px`;incoming.style.width='100%';incoming.style.zIndex='-1';incoming.inert=true;incoming.setAttribute('aria-hidden','true');app.insertBefore(incoming,outgoing);
-  let bitmap;
-  try{
-    const targetPage=backwards?incoming:outgoing;
-    const targetPath=backwards?incoming.dataset.path:outgoing.dataset.path;
-    const targetY=backwards?destinationY:outgoingPosition.windowY;
-    try{bitmap=await snapshotFor(targetPage,targetPath,targetY)}
-    catch(firstErr){
-      if(firstErr.message!=='Page scrolled during capture')throw firstErr;
-      viewportSnapshots.delete(snapshotKey(targetPath,targetY));
-      bitmap=await snapshotFor(targetPage,targetPath,targetY);
-    }
-  }catch(error){
-    if(incoming.parentElement)incoming.remove();incoming.style.cssText='';incoming.inert=false;incoming.removeAttribute('aria-hidden');throw error;
-  }
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const dpr=Math.min(devicePixelRatio||1,1.35);
-  const canvas=document.createElement('canvas');canvas.className='turn-canvas';canvas.width=Math.ceil(viewportWidth*dpr);canvas.height=Math.ceil(viewportHeight*dpr);canvas.style.cssText=`position:fixed;left:0;top:0;width:${viewportWidth}px;height:${viewportHeight}px;`;canvas.setAttribute('aria-hidden','true');canvas.inert=true;
-  const duration=mode==='open'||mode==='close'?960:820;
-  let paperWorker=null;
-  try{
-    try{paperWorker=await preparePaperWorker(canvas,bitmap,backwards,duration,viewportWidth,viewportHeight)}
-    catch(workerErr){console.warn('Paper worker unavailable; using main-thread flexible sheet.',workerErr);paperWorker=null}
-    if(!backwards){incoming.style.zIndex='1';outgoing.style.visibility='hidden'}
-    else{outgoing.style.position='fixed';outgoing.style.left='0';outgoing.style.top=`${-Math.max(0,Number(outgoingPosition?.windowY)||0)}px`;outgoing.style.width='100%';outgoing.style.zIndex='2'}
-    if(!paperWorker)paintFlexibleSheet(canvas,bitmap,backwards?1:0,viewportWidth,viewportHeight);
-    restoreScrollPosition(destinationPosition,incoming);
-    document.body.append(canvas);
-    turnPhase='turning';
-    const start=performance.now();
-    await new Promise(resolve=>{
-      let frame=0,finished=false;
-      const watchdog=setTimeout(()=>{window.__lastPaperTurnFrames={type:'timeout'};done()},5000);
-      const done=()=>{if(finished)return;finished=true;clearTimeout(watchdog);cancelAnimationFrame(frame);removeEventListener('resize',done);resolve()};
-      const draw=now=>{if(finished)return;const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);paintFlexibleSheet(canvas,bitmap,backwards?1-ease:ease,viewportWidth,viewportHeight);if(t<1)frame=requestAnimationFrame(draw);else done()};
-      addEventListener('resize',done,{once:true});
-      if(paperWorker){paperWorker.finished.then(done);paperWorker.start()}
-      else frame=requestAnimationFrame(draw);
-    });
-  }finally{
-    turnPhase='settling';
-    paperWorker?.worker.terminate();
-    canvas.remove();outgoing.style.visibility='';clearTemporaryTurnStyles(outgoing);incoming.inert=false;incoming.removeAttribute('aria-hidden');incoming.style.cssText='';app.replaceChildren(incoming);restoreScrollPosition(destinationPosition,incoming);
-  }
+  for(const property of ['position','left','right','top','bottom','width','height','zIndex','transform','transformOrigin','transformStyle','backfaceVisibility','transition','filter','pointerEvents'])page.style[property]='';
 }
 
 async function animateDomTurn(outgoing,incoming,mode,destinationPosition,outgoingPosition){
@@ -395,98 +189,89 @@ async function animateDomTurn(outgoing,incoming,mode,destinationPosition,outgoin
   clearTemporaryTurnStyles(incoming);
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches || forceReduced;
-  const backwards = mode === 'back' || mode === 'close';
-  const duration = reduced ? 180 : innerWidth < 700 ? 540 : 720;
-
   if(reduced){
     app.replaceChildren(incoming);
     restoreScrollPosition(destinationPosition,incoming);
     return;
   }
 
-  try { await animateFlexibleTurn(outgoing,incoming,mode,destinationPosition,outgoingPosition); return; }
-  catch(error){
-    if(error.message==='Viewport changed during paper preparation')throw error;
-    console.warn('Flexible paper turn unavailable; using the emergency page turn.',error);
-  }
+  const backwards = mode === 'back' || mode === 'close';
+  const isCover = mode === 'open' || mode === 'close';
+  const duration = innerWidth < 700 ? (isCover ? 620 : 520) : (isCover ? 700 : 600);
+  const easing = 'cubic-bezier(0.32, 0.04, 0.2, 1)';
 
   const sheet = outgoing.querySelector('.sheet') || outgoing;
   const sheetRect = sheet.getBoundingClientRect();
-  const spineX = backwards
-    ? (innerWidth > 1464 ? sheetRect.right : innerWidth)
-    : (innerWidth > 1464 ? sheetRect.left : 0);
+  const spineX = innerWidth > 1464 ? Math.max(0, Math.round(sheetRect.left)) : 0;
+  const sheetWidth = sheetRect.width || innerWidth;
 
   const scrollY = Math.max(0, Number(outgoingPosition?.windowY) || 0);
   const destY = Math.max(0, Number(destinationPosition?.windowY) || 0);
 
-  app.insertBefore(incoming, outgoing);
-  incoming.style.position = 'fixed';
-  incoming.style.left = '0';
-  incoming.style.right = '0';
-  incoming.style.top = `${-destY}px`;
-  incoming.style.width = '100%';
-  incoming.style.zIndex = '1';
-  incoming.style.pointerEvents = 'none';
-
   const stage = document.createElement('div');
   stage.className = 'paper-turn-stage';
+  stage.style.perspectiveOrigin = `${Math.round(spineX + sheetWidth * 0.14)}px 50%`;
 
   const underShadow = document.createElement('div');
   underShadow.className = 'paper-turn-under-shadow';
-  underShadow.style.background = backwards
-    ? 'linear-gradient(to left, rgba(20,18,12,0.32) 0%, rgba(20,18,12,0.08) 35%, transparent 75%)'
-    : 'linear-gradient(to right, rgba(20,18,12,0.32) 0%, rgba(20,18,12,0.08) 35%, transparent 75%)';
   stage.appendChild(underShadow);
 
   const leaf = document.createElement('div');
   leaf.className = 'paper-turn-leaf';
-  leaf.style.transformOrigin = `${spineX}px center`;
+  leaf.style.transformOrigin = `${spineX}px 50%`;
 
   const front = document.createElement('div');
   front.className = 'paper-turn-front';
 
-  outgoing.style.position = 'absolute';
-  outgoing.style.left = '0';
-  outgoing.style.right = '0';
-  outgoing.style.top = `${-scrollY}px`;
-  outgoing.style.width = '100%';
-  front.appendChild(outgoing);
-
   const shadeFront = document.createElement('div');
   shadeFront.className = 'paper-turn-shade-front';
-  shadeFront.style.background = backwards
-    ? 'linear-gradient(to left, rgba(20,18,12,0.3) 0%, rgba(20,18,12,0.06) 40%, transparent 100%)'
-    : 'linear-gradient(to right, rgba(20,18,12,0.3) 0%, rgba(20,18,12,0.06) 40%, transparent 100%)';
+
+  // Forward: outgoing leaf lifts left to reveal incoming underneath.
+  // Backward: incoming leaf swings back right from the spine onto outgoing.
+  const leafPage = backwards ? incoming : outgoing;
+  const underPage = backwards ? outgoing : incoming;
+  const leafY = backwards ? destY : scrollY;
+  const underY = backwards ? scrollY : destY;
+
+  underPage.style.position = 'fixed';
+  underPage.style.left = '0';
+  underPage.style.top = `${-underY}px`;
+  underPage.style.width = '100%';
+  underPage.style.zIndex = '1';
+  underPage.style.pointerEvents = 'none';
+  if(!backwards) app.insertBefore(incoming, outgoing);
+
+  leafPage.style.position = 'absolute';
+  leafPage.style.left = '0';
+  leafPage.style.top = `${-leafY}px`;
+  leafPage.style.width = '100%';
+  leafPage.style.pointerEvents = 'none';
+  front.appendChild(leafPage);
   front.appendChild(shadeFront);
-
-  const back = document.createElement('div');
-  back.className = 'paper-turn-back';
-  back.innerHTML = `<span class="paper-turn-back-watermark">BY DAVID</span><div class="paper-turn-shade-back" style="background:${backwards ? 'linear-gradient(to left, rgba(20,18,12,0.28) 0%, rgba(255,255,255,0.08) 18%, transparent 65%)' : 'linear-gradient(to right, rgba(20,18,12,0.28) 0%, rgba(255,255,255,0.08) 18%, transparent 65%)'};"></div>`;
-
   leaf.appendChild(front);
-  leaf.appendChild(back);
   stage.appendChild(leaf);
   document.body.appendChild(stage);
 
-  const targetAngle = backwards ? 165 : -165;
-  const easing = 'cubic-bezier(0.2, 0.68, 0.18, 1)';
+  turnPhase = 'turning';
+  const startTransform = backwards ? 'translateZ(0) rotateY(-94deg)' : 'translateZ(0) rotateY(0deg)';
+  const endTransform = backwards ? 'translateZ(0) rotateY(0deg)' : 'translateZ(0) rotateY(-94deg)';
 
   try {
     const leafAnim = leaf.animate([
-      { transform: 'rotateY(0deg)' },
-      { transform: `rotateY(${targetAngle}deg)` }
+      { transform: startTransform },
+      { transform: endTransform }
     ], { duration, easing, fill: 'forwards' });
 
     shadeFront.animate([
-      { opacity: 0 },
-      { opacity: 0.32, offset: 0.48 },
-      { opacity: 0.32 }
+      { opacity: backwards ? 0.34 : 0 },
+      { opacity: backwards ? 0.2 : 0.24, offset: 0.45 },
+      { opacity: backwards ? 0 : 0.38 }
     ], { duration, easing, fill: 'forwards' });
 
     underShadow.animate([
-      { opacity: 0.35 },
-      { opacity: 0.32, offset: 0.35 },
-      { opacity: 0 }
+      { opacity: backwards ? 0.04 : 0.42 },
+      { opacity: 0.28, offset: 0.4 },
+      { opacity: backwards ? 0.38 : 0 }
     ], { duration, easing: 'ease-out', fill: 'forwards' });
 
     await new Promise(resolve => {
@@ -498,11 +283,13 @@ async function animateDomTurn(outgoing,incoming,mode,destinationPosition,outgoin
       };
       leafAnim.onfinish = finish;
       leafAnim.oncancel = finish;
-      setTimeout(finish, duration + 100);
+      setTimeout(finish, duration + 120);
     });
   } catch {
   } finally {
+    turnPhase = 'settling';
     stage.remove();
+    clearTemporaryTurnStyles(outgoing);
     clearTemporaryTurnStyles(incoming);
     app.replaceChildren(incoming);
     restoreScrollPosition(destinationPosition, incoming);
@@ -538,7 +325,7 @@ async function navigate(path,mode='direct',push=true,restore=null){
     :(restore?.scrollPosition||{windowY:0,containerY:0});
   if(projectFor(path))mapFocusSlug=projectFor(path).slug;
   const isTurn=['open','forward','back','close'].includes(mode);
-  clearTimeout(snapshotTimer);turning=true;turnPhase='preparing';suppressScrollPersistence=true;document.body.classList.add('is-turning');app.inert=true;
+  turning=true;turnPhase='preparing';suppressScrollPersistence=true;document.body.classList.add('is-turning');app.inert=true;
   try{
     await prepareDestination(next, Math.max(0, Number(destinationPosition?.windowY)||0));
     try{
@@ -561,7 +348,6 @@ async function navigate(path,mode='direct',push=true,restore=null){
     app.inert=false;document.body.classList.remove('is-turning');document.documentElement.style.overflow='';document.body.style.overflow='';turning=false;turnPhase='idle';suppressScrollPersistence=false;
   }
   afterRender(path);
-  scheduleSnapshot();
   const focusTarget=path==='/work'&&mapFocusSlug?document.querySelector(`#stop-${mapFocusSlug} .project-link`):next.querySelector('h1');
   if(path==='/work'||(!projectFor(path)&&path!=='/work'))mapFocusSlug=null;
   requestAnimationFrame(()=>{if(currentPath===path)focusTarget?.focus({preventScroll:true})});
@@ -571,7 +357,6 @@ async function navigate(path,mode='direct',push=true,restore=null){
 document.addEventListener('click',e=>{
   const action=e.target.closest('[data-folder-toggle],[data-arrange],[data-view-all],[data-art],[data-project-viewer],[data-viewer-close],[data-viewer-prev],[data-viewer-next],[data-viewer-all]');
   if(action){
-    viewportSnapshots.clear();scheduleSnapshot();
     if(action.matches('[data-folder-toggle]'))toggleFolder();
     else if(action.matches('[data-arrange]')){folderOpen=true;folderNeat=true;syncFolder()}
     else if(action.matches('[data-view-all],[data-viewer-all]')){closeViewer();folderOpen=true;syncFolder();document.querySelector('.gallery-index')?.scrollIntoView({block:'start',behavior:'smooth'})}
@@ -588,17 +373,13 @@ document.addEventListener('click',e=>{
   navigate(target,resolvedTurn(currentPath,target,link.dataset.turn),true,restoreMap?{scrollPosition:scrollMemory.get(target)||{windowY:0,containerY:0}}:null);
 });
 addEventListener('popstate',event=>navigate(location.pathname,routeTurn(currentPath,normalize(location.pathname)),false,{scrollPosition:event.state?.scrollPosition||scrollMemory.get(normalize(location.pathname))||{windowY:0,containerY:0}}));
-addEventListener('scroll',()=>{lastInputAt=performance.now();scheduleScrollPersistence();scheduleSnapshot()},{passive:true,capture:true});
-const noteInput=()=>{lastInputAt=performance.now()};
-for(const type of ['pointerdown','keydown','wheel','touchstart','touchmove','touchend'])addEventListener(type,noteInput,{passive:type!=='keydown',capture:true});
-document.addEventListener('load',event=>{const image=event.target;if(!(image instanceof HTMLImageElement)||image.closest('.chapter-page')!==app.firstElementChild)return;const rect=image.getBoundingClientRect();if(rect.width>0&&rect.height>0&&rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth){viewportSnapshots.delete(snapshotKey(currentPath,window.scrollY));scheduleSnapshot()}},true);
+addEventListener('scroll',()=>{scheduleScrollPersistence()},{passive:true,capture:true});
 addEventListener('pagehide',()=>{const position=captureScrollPosition(app);scrollMemory.set(currentPath,position);history.replaceState({...historyScrollState(),scrollPosition:position},'',location.href)});
 app.replaceChildren(buildPage(currentPath));
 topScrollPosition(app);
 history.replaceState({...history.state,path:currentPath,scrollPosition:captureScrollPosition(app)},'',location.pathname===currentPath?location.href:currentPath+location.search+location.hash);
 document.title=`${chapter(currentPath)?.name||projectFor(currentPath)?.name||'Page not found'} | By David`;
 afterRender(currentPath);
-scheduleSnapshot();
 function afterRender(path){
   revealObserver?.disconnect();revealObserver=null;
   if(path==='/work'){
@@ -612,7 +393,7 @@ function afterRender(path){
   if(path==='/graphic-design')syncFolder();
   scheduleIdlePrefetch(path);
 }
-addEventListener('resize',()=>{viewportSnapshots.clear();scheduleSnapshot();if(currentPath==='/work')scheduleMapDraw()});
+addEventListener('resize',()=>{if(currentPath==='/work')scheduleMapDraw()});
 function scheduleMapDraw(){if(mapDrawFrame)return;mapDrawFrame=requestAnimationFrame(()=>{mapDrawFrame=0;drawMap()})}
 function drawMap(){
   const map=document.querySelector('#project-map'),svg=map?.querySelector('.map-lines');if(!map||!svg)return;
