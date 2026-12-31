@@ -9,13 +9,24 @@ function paint(progress){
   const frontEnd=.78;
   if(p<=frontEnd){
     const t=p/frontEnd,edge=Math.max(0,W*(1-t)),bend=24*Math.sin(Math.PI*t);
-    const columns=32,rows=5;
+    const columns=18,rows=Math.min(60,Math.max(36,Math.ceil(H/16)));
     ctx.save();ctx.shadowColor='rgba(35,29,19,.5)';ctx.shadowBlur=24;ctx.fillStyle='#b9a77c';ctx.fillRect(Math.max(0,edge-4),0,5,H);ctx.restore();
-    for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
-      const v=(row+.5)/rows,a=col/columns,b=(col+1)/columns;
-      const x1=edge*a-bend*Math.sin(Math.PI*a)*v*v,x2=edge*b-bend*Math.sin(Math.PI*b)*v*v;
-      if(x2<=x1)continue;
-      ctx.drawImage(front,a*front.width,row*front.height/rows,front.width/columns+1,front.height/rows+1,x1,row*H/rows,x2-x1+1,H/rows+1);
+    for(let row=0;row<rows;row++){
+      const v=(row+.5)/rows;
+      const sy=row*front.height/rows;
+      const sh=Math.max(0,Math.min(front.height-sy,front.height/rows+1));
+      const dy=row*H/rows;
+      const dh=Math.min(H-dy,H/rows+1);
+      if(sh<=0||dh<=0)continue;
+      for(let col=0;col<columns;col++){
+        const a=col/columns,b=(col+1)/columns;
+        const x1=edge*a-bend*Math.sin(Math.PI*a)*v*v,x2=edge*b-bend*Math.sin(Math.PI*b)*v*v;
+        if(x2<=x1)continue;
+        const sx=a*front.width;
+        const sw=Math.max(0,Math.min(front.width-sx,front.width/columns+1));
+        if(sw<=0)continue;
+        ctx.drawImage(front,sx,sy,sw,sh,x1,dy,x2-x1+1,dh);
+      }
     }
     const shadow=ctx.createLinearGradient(Math.max(0,edge-130),0,Math.max(1,edge),0);
     shadow.addColorStop(0,'rgba(40,31,18,0)');shadow.addColorStop(.78,`rgba(40,31,18,${.15*t})`);shadow.addColorStop(1,`rgba(40,31,18,${.34*t})`);
@@ -52,7 +63,7 @@ onmessage=event=>{
     canvas=data.canvas;front=data.front;texture=data.texture||null;
     width=data.width;height=data.height;scale=canvas.width/width;
     duration=data.duration;backwards=data.backwards;
-    ctx=canvas.getContext('2d',{alpha:true,desynchronized:true});
+    ctx=canvas.getContext('2d',{alpha:true});
     const paintStart=performance.now();
     paint(backwards?1:0);
     initialPaint=performance.now()-paintStart;

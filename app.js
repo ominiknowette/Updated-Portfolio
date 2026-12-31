@@ -145,11 +145,14 @@ const CHAPTER_PREFETCH = {
   '/off-the-clock': [`${A}avatar-afterhours.webp`, `${A}manchester-city-crest.webp`, `${A}sticker-luffy.webp`, `${A}sticker-naruto.webp`, `${A}sticker-manga.webp`, `${A}icon-email.svg`, `${A}icon-whatsapp.svg`, `${A}icon-github.svg`, `${A}icon-linkedin.svg`],
   '/contact': [`${A}icon-email.svg`, `${A}icon-whatsapp.svg`, `${A}icon-github.svg`, `${A}icon-linkedin.svg`]
 };
-async function prepareDestination(page){
-  const eager=[...page.querySelectorAll('img:not([loading="lazy"])')];
-  if(!eager.length)return;
+async function prepareDestination(page, destinationY=0){
+  const candidates=destinationY>0
+    ?[...page.querySelectorAll('img')]
+    :[...page.querySelectorAll('img:not([loading="lazy"])')];
+  if(!candidates.length)return;
+  if(destinationY>0)candidates.forEach(image=>{image.loading='eager'});
   await Promise.race([
-    Promise.allSettled(eager.map(image=>image.complete?image.decode?.().catch(()=>{}):(image.decode?image.decode().catch(()=>{}):new Promise(resolve=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',resolve,{once:true})})))),
+    Promise.allSettled(candidates.map(image=>image.complete?image.decode?.().catch(()=>{}):(image.decode?image.decode().catch(()=>{}):new Promise(resolve=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',resolve,{once:true})})))),
     new Promise(resolve=>setTimeout(resolve,180))
   ]);
 }
@@ -211,7 +214,7 @@ async function captureViewport(page){
   const pruneSelector='.project-stop,.off-group,.off-notes,.case-section,.case-hero,.case-more';
   const heavyBlocks=[...page.querySelectorAll(pruneSelector)].map(element=>{const rect=element.getBoundingClientRect(),style=getComputedStyle(element);return{rect:{top:rect.top,bottom:rect.bottom,height:rect.height},marginTop:style.marginTop,marginBottom:style.marginBottom}});
   const bitmap=await Promise.race([
-    window.html2canvas(page,{backgroundColor:'#38362f',logging:false,useCORS:true,imageTimeout:800,scale:Math.min(devicePixelRatio||1,1.15),x:0,y:crop,width:viewportWidth,height:viewportHeight,onclone:clone=>{
+    window.html2canvas(page,{backgroundColor:'#38362f',logging:false,useCORS:true,imageTimeout:800,scale:Math.min(devicePixelRatio||1,1.15),scrollX:0,scrollY:0,windowWidth:viewportWidth,windowHeight:viewportHeight,x:0,y:crop,width:viewportWidth,height:viewportHeight,onclone:clone=>{
       const clonedPage=clone.querySelector('.chapter-page');
       if(!clonedPage)return;
       const clonedHeavyBlocks=[...clonedPage.querySelectorAll(pruneSelector)];
@@ -274,21 +277,32 @@ function scheduleSnapshot(){
     snapshotIdleHandle=window.requestIdleCallback?requestIdleCallback(run,{timeout:600}):setTimeout(run,100);
   },280);
 }
-function paintFlexibleSheet(canvas,bitmap,progress){
+function paintFlexibleSheet(canvas,bitmap,progress,W=innerWidth,H=innerHeight){
   const ctx=canvas.getContext('2d');
-  const scale=canvas.width/innerWidth,W=innerWidth,H=innerHeight;
+  const scale=canvas.width/W;
   ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,W,H);
   const p=Math.max(0,Math.min(1,progress));
   const frontEnd=.78;
   if(p<=frontEnd){
     const t=p/frontEnd,edge=Math.max(0,W*(1-t)),bend=24*Math.sin(Math.PI*t);
-    const columns=32,rows=5;
+    const columns=18,rows=Math.min(60,Math.max(36,Math.ceil(H/16)));
     ctx.save();ctx.shadowColor='rgba(35,29,19,.5)';ctx.shadowBlur=24;ctx.fillStyle='#b9a77c';ctx.fillRect(Math.max(0,edge-4),0,5,H);ctx.restore();
-    for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
-      const v=(row+.5)/rows,a=col/columns,b=(col+1)/columns;
-      const x1=edge*a-bend*Math.sin(Math.PI*a)*v*v,x2=edge*b-bend*Math.sin(Math.PI*b)*v*v;
-      if(x2<=x1)continue;
-      ctx.drawImage(bitmap,a*bitmap.width,row*bitmap.height/rows,bitmap.width/columns+1,bitmap.height/rows+1,x1,row*H/rows,x2-x1+1,H/rows+1);
+    for(let row=0;row<rows;row++){
+      const v=(row+.5)/rows;
+      const sy=row*bitmap.height/rows;
+      const sh=Math.max(0,Math.min(bitmap.height-sy,bitmap.height/rows+1));
+      const dy=row*H/rows;
+      const dh=Math.min(H-dy,H/rows+1);
+      if(sh<=0||dh<=0)continue;
+      for(let col=0;col<columns;col++){
+        const a=col/columns,b=(col+1)/columns;
+        const x1=edge*a-bend*Math.sin(Math.PI*a)*v*v,x2=edge*b-bend*Math.sin(Math.PI*b)*v*v;
+        if(x2<=x1)continue;
+        const sx=a*bitmap.width;
+        const sw=Math.max(0,Math.min(bitmap.width-sx,bitmap.width/columns+1));
+        if(sw<=0)continue;
+        ctx.drawImage(bitmap,sx,sy,sw,sh,x1,dy,x2-x1+1,dh);
+      }
     }
     const shadow=ctx.createLinearGradient(Math.max(0,edge-130),0,Math.max(1,edge),0);
     shadow.addColorStop(0,'rgba(40,31,18,0)');shadow.addColorStop(.78,`rgba(40,31,18,${.15*t})`);shadow.addColorStop(1,`rgba(40,31,18,${.34*t})`);
@@ -304,11 +318,11 @@ function paintFlexibleSheet(canvas,bitmap,progress){
     ctx.restore();
   }
 }
-async function preparePaperWorker(canvas,bitmap,backwards,duration){
+async function preparePaperWorker(canvas,bitmap,backwards,duration,viewportWidth=innerWidth,viewportHeight=innerHeight){
   if(!canvas.transferControlToOffscreen||!window.Worker||!window.createImageBitmap)return null;
   const front=await createImageBitmap(bitmap);
   const texture=paperUnderside.complete&&paperUnderside.naturalWidth?await createImageBitmap(paperUnderside):null;
-  const worker=new Worker('/paper-turn-worker.js?v=20261105e');
+  const worker=new Worker('/paper-turn-worker.js?v=20261231turn');
   const offscreen=canvas.transferControlToOffscreen();
   let finishTurn;
   const finished=new Promise(resolve=>{finishTurn=resolve});
@@ -321,27 +335,40 @@ async function preparePaperWorker(canvas,bitmap,backwards,duration){
     worker.onerror=event=>{clearTimeout(timeout);window.__lastPaperTurnFrames={type:'error',message:event.message||'Paper worker failed'};finishTurn();reject(new Error(event.message||'Paper worker failed'))};
   });
   const transfer=[offscreen,front];if(texture)transfer.push(texture);
-  worker.postMessage({type:'init',canvas:offscreen,front,texture,width:innerWidth,height:innerHeight,duration,backwards},transfer);
+  worker.postMessage({type:'init',canvas:offscreen,front,texture,width:viewportWidth,height:viewportHeight,duration,backwards},transfer);
   try{await ready}catch(error){worker.terminate();throw error}
   return {worker,finished,start:()=>worker.postMessage({type:'start'})};
 }
 async function animateFlexibleTurn(outgoing,incoming,mode,destinationPosition,outgoingPosition){
   const backwards=mode==='back'||mode==='close';
+  const viewportWidth=innerWidth,viewportHeight=innerHeight;
   const destinationY=Math.max(0,Number(destinationPosition?.windowY)||0);
-  incoming.style.position='fixed';incoming.style.inset='0';incoming.style.top=`${-destinationY}px`;incoming.style.width='100%';incoming.style.zIndex='-1';incoming.inert=true;incoming.setAttribute('aria-hidden','true');app.insertBefore(incoming,outgoing);
+  incoming.style.position='fixed';incoming.style.left='0';incoming.style.top=`${-destinationY}px`;incoming.style.width='100%';incoming.style.zIndex='-1';incoming.inert=true;incoming.setAttribute('aria-hidden','true');app.insertBefore(incoming,outgoing);
   let bitmap;
-  try{[bitmap]=await Promise.all([snapshotFor(backwards?incoming:outgoing,backwards?incoming.dataset.path:outgoing.dataset.path,backwards?destinationY:outgoingPosition.windowY)])}catch(error){
+  try{
+    const targetPage=backwards?incoming:outgoing;
+    const targetPath=backwards?incoming.dataset.path:outgoing.dataset.path;
+    const targetY=backwards?destinationY:outgoingPosition.windowY;
+    try{bitmap=await snapshotFor(targetPage,targetPath,targetY)}
+    catch(firstErr){
+      if(firstErr.message!=='Page scrolled during capture')throw firstErr;
+      viewportSnapshots.delete(snapshotKey(targetPath,targetY));
+      bitmap=await snapshotFor(targetPage,targetPath,targetY);
+    }
+  }catch(error){
     if(incoming.parentElement)incoming.remove();incoming.style.cssText='';incoming.inert=false;incoming.removeAttribute('aria-hidden');throw error;
   }
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const canvas=document.createElement('canvas');canvas.className='turn-canvas';canvas.width=Math.ceil(innerWidth*Math.min(devicePixelRatio||1,1.35));canvas.height=Math.ceil(innerHeight*Math.min(devicePixelRatio||1,1.35));canvas.style.cssText='inset:0;width:100vw;height:100vh;';canvas.setAttribute('aria-hidden','true');canvas.inert=true;
+  const dpr=Math.min(devicePixelRatio||1,1.35);
+  const canvas=document.createElement('canvas');canvas.className='turn-canvas';canvas.width=Math.ceil(viewportWidth*dpr);canvas.height=Math.ceil(viewportHeight*dpr);canvas.style.cssText=`position:fixed;left:0;top:0;width:${viewportWidth}px;height:${viewportHeight}px;`;canvas.setAttribute('aria-hidden','true');canvas.inert=true;
   const duration=mode==='open'||mode==='close'?960:820;
   let paperWorker=null;
   try{
-    paperWorker=await preparePaperWorker(canvas,bitmap,backwards,duration);
+    try{paperWorker=await preparePaperWorker(canvas,bitmap,backwards,duration,viewportWidth,viewportHeight)}
+    catch(workerErr){console.warn('Paper worker unavailable; using main-thread flexible sheet.',workerErr);paperWorker=null}
     if(!backwards){incoming.style.zIndex='1';outgoing.style.visibility='hidden'}
     else{outgoing.style.position='fixed';outgoing.style.left='0';outgoing.style.top=`${-Math.max(0,Number(outgoingPosition?.windowY)||0)}px`;outgoing.style.width='100%';outgoing.style.zIndex='2'}
-    if(!paperWorker)paintFlexibleSheet(canvas,bitmap,backwards?1:0);
+    if(!paperWorker)paintFlexibleSheet(canvas,bitmap,backwards?1:0,viewportWidth,viewportHeight);
     restoreScrollPosition(destinationPosition,incoming);
     document.body.append(canvas);
     turnPhase='turning';
@@ -350,7 +377,7 @@ async function animateFlexibleTurn(outgoing,incoming,mode,destinationPosition,ou
       let frame=0,finished=false;
       const watchdog=setTimeout(()=>{window.__lastPaperTurnFrames={type:'timeout'};done()},5000);
       const done=()=>{if(finished)return;finished=true;clearTimeout(watchdog);cancelAnimationFrame(frame);removeEventListener('resize',done);resolve()};
-      const draw=now=>{if(finished)return;const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);paintFlexibleSheet(canvas,bitmap,backwards?1-ease:ease);if(t<1)frame=requestAnimationFrame(draw);else done()};
+      const draw=now=>{if(finished)return;const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);paintFlexibleSheet(canvas,bitmap,backwards?1-ease:ease,viewportWidth,viewportHeight);if(t<1)frame=requestAnimationFrame(draw);else done()};
       addEventListener('resize',done,{once:true});
       if(paperWorker){paperWorker.finished.then(done);paperWorker.start()}
       else frame=requestAnimationFrame(draw);
@@ -513,7 +540,7 @@ async function navigate(path,mode='direct',push=true,restore=null){
   const isTurn=['open','forward','back','close'].includes(mode);
   clearTimeout(snapshotTimer);turning=true;turnPhase='preparing';suppressScrollPersistence=true;document.body.classList.add('is-turning');app.inert=true;
   try{
-    await prepareDestination(next);
+    await prepareDestination(next, Math.max(0, Number(destinationPosition?.windowY)||0));
     try{
       if(isTurn&&old?.isConnected)await animateDomTurn(old,next,mode,destinationPosition,outgoingPosition);
       else{app.replaceChildren(next);restoreScrollPosition(destinationPosition,next)}
