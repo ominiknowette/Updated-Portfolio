@@ -210,7 +210,7 @@ async function animateDomTurn(outgoing,incoming,mode,destinationPosition,outgoin
 
   const stage = document.createElement('div');
   stage.className = 'paper-turn-stage';
-  stage.style.perspectiveOrigin = `${Math.round(spineX + sheetWidth * 0.14)}px 50%`;
+  stage.style.perspectiveOrigin = `${Math.round(spineX + sheetWidth * 0.16)}px 46%`;
 
   const underShadow = document.createElement('div');
   underShadow.className = 'paper-turn-under-shadow';
@@ -225,6 +225,13 @@ async function animateDomTurn(outgoing,incoming,mode,destinationPosition,outgoin
 
   const shadeFront = document.createElement('div');
   shadeFront.className = 'paper-turn-shade-front';
+
+  const curlLight = document.createElement('div');
+  curlLight.className = 'paper-turn-curl-light';
+
+  const curlEdge = document.createElement('div');
+  curlEdge.className = 'paper-turn-edge';
+  if(innerWidth > 1464) curlEdge.style.right = `${Math.max(0, Math.round(innerWidth - sheetRect.right))}px`;
 
   // Forward: outgoing leaf lifts left to reveal incoming underneath.
   // Backward: incoming leaf swings back right from the spine onto outgoing.
@@ -248,31 +255,56 @@ async function animateDomTurn(outgoing,incoming,mode,destinationPosition,outgoin
   leafPage.style.pointerEvents = 'none';
   front.appendChild(leafPage);
   front.appendChild(shadeFront);
+  front.appendChild(curlLight);
+  front.appendChild(curlEdge);
   leaf.appendChild(front);
   stage.appendChild(leaf);
   document.body.appendChild(stage);
 
   turnPhase = 'turning';
-  const startTransform = backwards ? 'translateZ(0) rotateY(-94deg)' : 'translateZ(0) rotateY(0deg)';
-  const endTransform = backwards ? 'translateZ(0) rotateY(0deg)' : 'translateZ(0) rotateY(-94deg)';
+  const fwdLeafFrames = [
+    { transform: 'translateZ(0px) rotateY(0deg) rotateX(0deg) skewY(0deg) scaleX(1)', offset: 0 },
+    { transform: 'translateZ(20px) rotateY(-22deg) rotateX(0.9deg) skewY(-0.8deg) scaleX(0.992)', offset: 0.28 },
+    { transform: 'translateZ(30px) rotateY(-56deg) rotateX(1.3deg) skewY(-1.2deg) scaleX(0.978)', offset: 0.58 },
+    { transform: 'translateZ(14px) rotateY(-82deg) rotateX(0.6deg) skewY(-0.5deg) scaleX(0.99)', offset: 0.84 },
+    { transform: 'translateZ(0px) rotateY(-96deg) rotateX(0deg) skewY(0deg) scaleX(1)', offset: 1 }
+  ];
+  const leafFrames = backwards ? [...fwdLeafFrames].reverse().map(f => ({ transform: f.transform, offset: 1 - f.offset })) : fwdLeafFrames;
+
+  const fwdLightFrames = [
+    { transform: 'translateX(42%)', opacity: 0, offset: 0 },
+    { transform: 'translateX(12%)', opacity: 0.85, offset: 0.35 },
+    { transform: 'translateX(-18%)', opacity: 0.95, offset: 0.65 },
+    { transform: 'translateX(-46%)', opacity: 0.4, offset: 1 }
+  ];
+  const lightFrames = backwards ? [...fwdLightFrames].reverse().map(f => ({ transform: f.transform, opacity: f.opacity, offset: 1 - f.offset })) : fwdLightFrames;
+
+  const edgeFrames = [
+    { transform: 'scaleX(0.12)', opacity: backwards ? 0.2 : 0, offset: 0 },
+    { transform: 'scaleX(0.95)', opacity: 0.95, offset: 0.35 },
+    { transform: 'scaleX(1.15)', opacity: 1, offset: 0.6 },
+    { transform: 'scaleX(0.25)', opacity: backwards ? 0 : 0.35, offset: 1 }
+  ];
+
+  const fwdUnderFrames = [
+    { transform: 'translateX(18%)', opacity: 0.44, offset: 0 },
+    { transform: 'translateX(4%)', opacity: 0.32, offset: 0.45 },
+    { transform: 'translateX(-18%)', opacity: 0, offset: 1 }
+  ];
+  const underFrames = backwards ? [...fwdUnderFrames].reverse().map(f => ({ transform: f.transform, opacity: f.opacity, offset: 1 - f.offset })) : fwdUnderFrames;
 
   try {
-    const leafAnim = leaf.animate([
-      { transform: startTransform },
-      { transform: endTransform }
-    ], { duration, easing, fill: 'forwards' });
+    const leafAnim = leaf.animate(leafFrames, { duration, easing, fill: 'forwards' });
+    curlLight.animate(lightFrames, { duration, easing, fill: 'forwards' });
+    curlEdge.animate(edgeFrames, { duration, easing, fill: 'forwards' });
 
     shadeFront.animate([
-      { opacity: backwards ? 0.34 : 0 },
-      { opacity: backwards ? 0.2 : 0.24, offset: 0.45 },
-      { opacity: backwards ? 0 : 0.38 }
+      { opacity: backwards ? 0.32 : 0 },
+      { opacity: backwards ? 0.18 : 0.22, offset: 0.45 },
+      { opacity: backwards ? 0 : 0.36 }
     ], { duration, easing, fill: 'forwards' });
 
-    underShadow.animate([
-      { opacity: backwards ? 0.04 : 0.42 },
-      { opacity: 0.28, offset: 0.4 },
-      { opacity: backwards ? 0.38 : 0 }
-    ], { duration, easing: 'ease-out', fill: 'forwards' });
+    underShadow.animate(underFrames, { duration, easing: 'ease-out', fill: 'forwards' });
 
     await new Promise(resolve => {
       let settled = false;
