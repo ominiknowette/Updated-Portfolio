@@ -197,8 +197,8 @@ async function animateDomTurn(outgoing,incoming,mode,destinationPosition,outgoin
 
   const backwards = mode === 'back' || mode === 'close';
   const isCover = mode === 'open' || mode === 'close';
-  const duration = innerWidth < 700 ? (isCover ? 620 : 520) : (isCover ? 700 : 600);
-  const easing = 'cubic-bezier(0.32, 0.04, 0.2, 1)';
+  const duration = innerWidth < 700 ? (isCover ? 880 : 760) : (isCover ? 980 : 860);
+  const easing = 'cubic-bezier(0.42, 0, 0.25, 1)';
 
   const sheet = outgoing.querySelector('.sheet') || outgoing;
   const sheetRect = sheet.getBoundingClientRect();
