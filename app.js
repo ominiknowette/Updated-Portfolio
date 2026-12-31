@@ -1,5 +1,5 @@
-import {projects,graphics,workPage,casePage,graphicPage,experiencePage,toolboxPage,offClockPage,contactPage,assetSize} from './content.js?v=20261231img';
-import {icon} from './icons.js?v=20261105perf';
+import {projects,graphics,workPage,casePage,graphicPage,experiencePage,toolboxPage,offClockPage,contactPage,assetSize} from './content.js?v=20261231icons';
+import {icon} from './icons.js?v=20261231icons';
 const A = '/assets/';
 const chapters = [
   {path:'/',name:'Cover',number:'00',deck:'An introduction'},

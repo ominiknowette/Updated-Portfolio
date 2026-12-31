@@ -7,7 +7,9 @@ const paths={
   download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/>',
   folderOpen:'<path d="M3 7V5a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2M2 10h20l-2 9H4l-2-9Z"/>',
   folderClose:'<path d="M3 7V5a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2M2 10h20l-2 9H4l-2-9Z"/><path d="m9 13 3 3 3-3"/>',
-  sparkle:'<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/>',
+  responsive:'<rect x="2.5" y="4" width="14" height="10" rx="1.6"/><path d="M6.5 18h5M9.5 14v4"/><rect x="15.5" y="9.5" width="6" height="10" rx="1.2" fill="var(--paper)"/><path d="M18.2 17h.6"/>',
+  ui:'<rect x="3" y="3.5" width="18" height="17" rx="2"/><path d="M3 9h18M9.5 9v11.5"/>',
+  graphic:'<path d="M15.7 21.3l5.6-5.6L19 13.4l-5.6 5.6 2.3 2.3Z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.6 7.6"/><circle cx="11" cy="11" r="2"/>',
   previous:'<path d="M19 12H5m6 6-6-6 6-6"/>',
   next:'<path d="M5 12h14m-6-6 6 6-6 6"/>'
 };
